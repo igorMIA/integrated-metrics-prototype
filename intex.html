@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Add integrated metric — prototype</title>
+<style>
+  :root{
+    --ink:#1c1d21; --ink-2:#6b7280; --ink-3:#9ca3af;
+    --line:#e3e5e9; --line-2:#c9ccd3;
+    --paper:#fff; --sunken:#f6f7f9; --canvas:#eef0f3;
+    --link:#3b6ef6; --go:#8fe388; --go-ink:#12331a;
+    --info-bg:#e9f0ff; --info-ink:#1f4bbf;
+    --ok-bg:#e8f5e9; --ok-ink:#1f5d2b; --err:#c0392b;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    --r:6px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;padding:28px 16px;background:var(--canvas);color:var(--ink);
+       font:400 14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  .sheet{max-width:620px;margin:0 auto;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:22px 26px 20px}
+  .head{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
+  .head h1{font-size:19px;font-weight:600;margin:0}
+  .x{border:0;background:none;font-size:19px;color:var(--ink-2);cursor:pointer;padding:2px 6px}
+  label.f{display:block;font-size:12.5px;color:var(--ink-2);margin-bottom:5px}
+  input[type=text],select,textarea{width:100%;font:inherit;color:var(--ink);background:var(--paper);
+    border:1px solid var(--line);border-radius:var(--r);padding:9px 11px;outline:none}
+  input[type=text]:hover:not(:disabled),select:hover,textarea:hover{border-color:var(--line-2)}
+  input:focus,select:focus,textarea:focus{border-color:var(--link);box-shadow:0 0 0 3px rgba(59,110,246,.14)}
+  input[type=text]:disabled{background:var(--sunken);color:var(--ink-3)}
+  textarea{resize:vertical;min-height:54px;font-size:13px}
+  .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 18px}
+  .block{margin-top:16px}
+  .panel{background:var(--sunken);border-radius:8px;padding:14px 16px}
+  .panel-top{display:flex;align-items:center;justify-content:space-between}
+  .panel-top span:first-child{font-size:12.5px;color:var(--ink-2)}
+  .badge{font-size:11.5px;padding:3px 9px;border-radius:20px;background:var(--info-bg);color:var(--info-ink)}
+  .hint{font-size:11.5px;color:var(--ink-3);margin:6px 0 12px}
+  .sect{font-size:12px;color:var(--ink-2);margin:14px 0 10px;padding-top:12px;border-top:1px solid var(--line)}
+  .row{margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+  .row:last-child{margin-bottom:0;padding-bottom:0;border-bottom:0}
+  .row-head{display:flex;align-items:center;gap:10px;margin-bottom:5px}
+  .row-head label{font-size:13px;flex:1}
+  .chip{font-family:var(--mono);font-size:10.5px;color:var(--ink-3);white-space:nowrap}
+  .off{opacity:.4}
+  .derived{color:var(--ink-2)}
+  .dirty{color:var(--ink)}
+  .bar{display:flex;align-items:center;gap:10px;margin-top:6px}
+  .linkbtn{border:0;background:none;font-size:11.5px;color:var(--link);cursor:pointer;padding:0;flex:none}
+  .linkbtn:disabled{color:var(--ink-3);cursor:default}
+  .sum{font-size:11.5px;color:var(--ink-3);flex:1}
+  .details{display:none;margin-top:10px;background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px}
+  .details.open{display:block}
+  .details h4{font-size:11.5px;font-weight:400;color:var(--ink-2);margin:0 0 6px}
+  .quad{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}
+  .opt{display:inline-flex;align-items:center;gap:7px;margin-right:12px;font-size:13px;cursor:pointer}
+  .help{font-size:11px;color:var(--ink-3);margin-top:5px}
+  .fixed{font-size:13px;color:var(--ink-3)}
+  .count{text-align:right;font-size:11px;color:var(--ink-3);margin-top:3px}
+  .err{display:none;font-size:12.5px;color:var(--err);margin-top:5px}
+  .msg{display:none;margin-top:14px;background:var(--ok-bg);color:var(--ok-ink);font-size:12.5px;
+       padding:12px 14px;border-radius:var(--r);line-height:1.75}
+  .msg code{font-family:var(--mono);font-size:11px}
+  .foot{display:flex;justify-content:flex-end;gap:14px;margin-top:20px}
+  .btn-ghost{border:0;background:none;color:var(--link);font:inherit;cursor:pointer;padding:8px 4px}
+  .btn-go{border:0;background:var(--go);color:var(--go-ink);font:inherit;font-weight:500;cursor:pointer;padding:9px 22px;border-radius:var(--r)}
+  .note{max-width:620px;margin:14px auto 0;font-size:12px;color:var(--ink-2);line-height:1.65}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="sheet">
+  <div class="head"><h1>Add integrated metric</h1><button class="x" aria-label="Close">&times;</button></div>
+
+  <div class="grid2">
+    <div><label class="f" for="src">Data sources*</label>
+      <select id="src"><option value="">Select integration</option><option value="google">Google Ads</option><option value="meta">Meta Ads</option><option value="linkedin">LinkedIn Ads</option><option value="ga4">GA4</option></select></div>
+    <div><label class="f" for="acct">Account*</label>
+      <select id="acct"><option value="">Select account</option><option>Acme &mdash; EU</option><option>Acme &mdash; US</option></select></div>
+  </div>
+
+  <div class="block">
+    <label class="f" for="base">Base metric name*</label>
+    <input id="base" type="text" placeholder="Add to cart" autocomplete="off" />
+    <div class="err" id="baseErr">Enter a base metric name</div>
+  </div>
+
+  <div class="block panel">
+    <div class="panel-top"><span>Linked conversion metrics</span><span class="badge" id="badge">3 will be created</span></div>
+    <div class="hint">Name, description and settings are held per metric</div>
+    <div id="core"></div>
+    <div class="sect">Specific to certain platforms</div>
+    <div id="plat"></div>
+    <div class="hint" id="platNote" style="margin:10px 0 0">Select an integration to see which of these apply</div>
+  </div>
+
+  <div class="msg" id="msg"></div>
+  <div class="foot"><button class="btn-ghost" id="cancel">Cancel</button><button class="btn-go" id="add">Add</button></div>
+</div>
+
+<p class="note">Prototype. Platform support and per-type defaults are placeholders &mdash; replace with the real capability list and product rules.</p>
+
+<script>
+(function () {
+  var defs = [
+    { k:"conv", t:"CONVERSION",            mt:"integrated", suf:"conversions",            fmt:"number",     core:1, anchor:1,
+      hint:"Total conversions reported by the platform",  def:{fin:0,agg:"SUM", kpi:0,opt:"Maximize",dp:"2"} },
+    { k:"rate", t:"CONVERSION_RATE",       mt:"custom",     suf:"conversion rate",        fmt:"percentage", core:1,
+      hint:"Conversions divided by clicks",               def:{fin:0,agg:"NONE",kpi:0,opt:"Maximize",dp:"2"} },
+    { k:"cpa",  t:"COST_PER_CONVERSION",   mt:"custom",     suf:"cost per conversion",    fmt:"currency",   core:1,
+      hint:"Spend divided by conversions",                def:{fin:1,agg:"NONE",kpi:0,opt:"Minimize",dp:"2"} },
+    { k:"uniq", t:"UNIQUE_CONVERSION",     mt:"integrated", suf:"unique conversions",     fmt:"number",     core:0,
+      hint:"Deduplicated per user",                       def:{fin:0,agg:"SUM", kpi:0,opt:"Maximize",dp:"2"} },
+    { k:"rev",  t:"CONVERSION_REVENUE",    mt:"integrated", suf:"conversion revenue",     fmt:"currency",   core:0,
+      hint:"Revenue attributed to this conversion",       def:{fin:1,agg:"SUM", kpi:0,opt:"Maximize",dp:"2"} },
+    { k:"pc",   t:"CONVERSION_POST_CLICK", mt:"integrated", suf:"post-click conversions", fmt:"number",     core:0,
+      hint:"Attributed to a click",                       def:{fin:0,agg:"SUM", kpi:0,opt:"Maximize",dp:"2"} },
+    { k:"pv",   t:"CONVERSION_POST_VIEW",  mt:"integrated", suf:"post-view conversions",  fmt:"number",     core:0,
+      hint:"Attributed to an impression",                 def:{fin:0,agg:"SUM", kpi:0,opt:"Maximize",dp:"2"} }
+  ];
+  var support = { google:["rev","pv"], meta:["uniq","rev","pc","pv"], linkedin:["rev","pc","pv"], ga4:[] };
+  var dirty = {};
+  var $ = function (id) { return document.getElementById(id); };
+  function cap(t) { var s = t.toLowerCase().replace(/_/g, " "); return s.charAt(0).toUpperCase() + s.slice(1); }
+  function fresh(d) { return { fin:d.def.fin, agg:d.def.agg, kpi:d.def.kpi, opt:d.def.opt, dp:d.def.dp, desc:"" }; }
+
+  defs.forEach(function (d) {
+    d.s = fresh(d);
+    var w = document.createElement("div"); w.className = "row";
+
+    var head = document.createElement("div"); head.className = "row-head";
+    var lb = document.createElement("label"); lb.htmlFor = "f_" + d.k;
+    lb.textContent = cap(d.t) + (d.anchor ? " (anchor)" : "");
+    var chip = document.createElement("span"); chip.className = "chip"; chip.textContent = d.mt + " \u00b7 " + d.fmt;
+    head.appendChild(lb); head.appendChild(chip);
+
+    var i = document.createElement("input"); i.type = "text"; i.id = "f_" + d.k;
+    i.placeholder = d.suf; i.className = "derived"; i.autocomplete = "off";
+
+    var bar = document.createElement("div"); bar.className = "bar";
+    var tog = document.createElement("button"); tog.type = "button"; tog.className = "linkbtn"; tog.textContent = "Details";
+    var sum = document.createElement("span"); sum.className = "sum";
+    var rst = document.createElement("button"); rst.type = "button"; rst.className = "linkbtn"; rst.textContent = "Reset"; rst.style.display = "none";
+    bar.appendChild(tog); bar.appendChild(sum); bar.appendChild(rst);
+
+    var dpBlock = d.anchor
+      ? '<div><h4>Decimal places</h4>' +
+        '<select data-p="dp"><option value="0">0</option><option value="1">,0</option><option value="2">,00</option></select>' +
+        '<div class="help">Set the number of decimal places to display</div></div>'
+      : '<div><h4>Decimal places</h4><div class="fixed">Set by conversion type</div></div>';
+
+    var pan = document.createElement("div"); pan.className = "details";
+    pan.innerHTML =
+      '<div style="margin-bottom:12px"><h4>Description</h4>' +
+      '<textarea data-p="desc" maxlength="100" rows="2" placeholder="' + d.hint + '"></textarea>' +
+      '<div class="count"><span data-c="1">0</span>/100</div></div>' +
+      '<div class="quad">' + dpBlock +
+      '<div><h4>Visibility settings</h4>' +
+      '<label class="opt"><input type="checkbox" data-p="fin"> Set as financial metric</label></div>' +
+      '<div><h4>Aggregation</h4>' +
+      '<label class="opt"><input type="radio" name="agg_' + d.k + '" data-p="agg" value="SUM"> SUM</label>' +
+      '<label class="opt"><input type="radio" name="agg_' + d.k + '" data-p="agg" value="NONE"> Not aggregated</label></div>' +
+      '<div><h4>Goal settings</h4>' +
+      '<label class="opt"><input type="checkbox" data-p="kpi"> Use this metric as KPI</label></div>' +
+      '<div><h4>Optimisation</h4>' +
+      '<label class="opt"><input type="radio" name="opt_' + d.k + '" data-p="opt" value="Maximize"> Maximize</label>' +
+      '<label class="opt"><input type="radio" name="opt_' + d.k + '" data-p="opt" value="Minimize"> Minimize</label></div></div>';
+
+    w.appendChild(head); w.appendChild(i); w.appendChild(bar); w.appendChild(pan);
+    (d.core ? $("core") : $("plat")).appendChild(w);
+    d.i = i; d.w = w; d.pan = pan; d.sum = sum; d.rst = rst; d.tog = tog; d.open = false;
+    d.ta = pan.querySelector("textarea"); d.cnt = pan.querySelector("[data-c]");
+    d.dp = pan.querySelector('select[data-p="dp"]');
+
+    i.addEventListener("input", function () { dirty[d.k] = true; paint(); });
+    tog.addEventListener("click", function () {
+      d.open = !d.open;
+      pan.className = d.open ? "details open" : "details";
+      tog.textContent = d.open ? "Hide" : "Details";
+    });
+    d.ta.addEventListener("input", function () {
+      d.s.desc = d.ta.value; d.cnt.textContent = d.ta.value.length; paint();
+    });
+    if (d.dp) d.dp.addEventListener("change", function () { d.s.dp = d.dp.value; paint(); });
+    Array.prototype.forEach.call(pan.querySelectorAll("input"), function (c) {
+      c.addEventListener("change", function () {
+        var p = c.getAttribute("data-p");
+        d.s[p] = (c.type === "checkbox") ? (c.checked ? 1 : 0) : c.value;
+        paint();
+      });
+    });
+    rst.addEventListener("click", function () {
+      dirty[d.k] = false; d.s = fresh(d); d.ta.value = ""; d.cnt.textContent = "0";
+      sync(); paint();
+    });
+  });
+
+  function base() { return $("base").value.trim(); }
+  function nameFor(d) {
+    var b = base(); if (!b) return "";
+    return b.toLowerCase().indexOf(d.suf.toLowerCase()) !== -1 ? b : b + " " + d.suf;
+  }
+  function sync() { defs.forEach(function (d) { if (!dirty[d.k]) d.i.value = nameFor(d); }); }
+  function avail(d) {
+    if (d.core) return true;
+    var s = $("src").value;
+    return s ? support[s].indexOf(d.k) !== -1 : false;
+  }
+  function changed(d) {
+    return d.s.fin !== d.def.fin || d.s.agg !== d.def.agg || d.s.kpi !== d.def.kpi ||
+           d.s.opt !== d.def.opt || d.s.dp !== d.def.dp || !!d.s.desc || !!dirty[d.k];
+  }
+  function summary(d) {
+    var p = [d.s.agg === "SUM" ? "SUM" : "not aggregated", d.s.opt.toLowerCase()];
+    if (d.anchor) p.push(d.s.dp + " dp");
+    if (d.s.fin) p.push("financial");
+    if (d.s.kpi) p.push("KPI");
+    p.push(d.s.desc ? "described" : "no description");
+    return p.join(" \u00b7 ");
+  }
+  function paint() {
+    var n = 0;
+    defs.forEach(function (d) {
+      var ok = avail(d);
+      d.w.className = ok ? "row" : "row off";
+      d.i.disabled = !ok; d.tog.disabled = !ok;
+      d.sum.textContent = summary(d);
+      d.i.className = dirty[d.k] ? "dirty" : "derived";
+      d.rst.style.display = (ok && changed(d)) ? "inline" : "none";
+      if (d.dp) d.dp.value = d.s.dp;
+      Array.prototype.forEach.call(d.pan.querySelectorAll("input"), function (c) {
+        var p = c.getAttribute("data-p");
+        if (c.type === "checkbox") c.checked = !!d.s[p]; else c.checked = (c.value === d.s[p]);
+      });
+      if (ok) n++;
+    });
+    $("badge").textContent = n + " will be created";
+    var s = $("src").value;
+    var note = s ? (support[s].length ? "" : "This integration reports none of these")
+                 : "Select an integration to see which of these apply";
+    $("platNote").textContent = note;
+    $("platNote").style.display = note ? "block" : "none";
+  }
+
+  $("base").addEventListener("input", function () { $("baseErr").style.display = "none"; sync(); paint(); });
+  $("src").addEventListener("change", paint);
+
+  $("cancel").addEventListener("click", function () {
+    $("base").value = ""; $("src").value = ""; dirty = {};
+    defs.forEach(function (d) { d.s = fresh(d); d.ta.value = ""; d.cnt.textContent = "0"; });
+    $("msg").style.display = "none"; $("baseErr").style.display = "none";
+    sync(); paint();
+  });
+
+  $("add").addEventListener("click", function () {
+    if (!base()) { $("baseErr").style.display = "block"; $("base").focus(); return; }
+    var made = defs.filter(avail);
+    var lines = made.map(function (d) {
+      return "\u00b7 " + d.i.value.trim() + " \u2014 <code>" + d.t + "</code> \u2014 " + summary(d);
+    });
+    var m = $("msg");
+    m.innerHTML = "Would create " + made.length + " fields:<br>" + lines.join("<br>");
+    m.style.display = "block";
+  });
+
+  sync(); paint();
+})();
+</script>
+</body>
+</html>
